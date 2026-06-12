@@ -1,0 +1,44 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+*.egg
+
+# Database
+tracker.db
+*.db
+
+# Config (may contain local paths/secrets)
+config.yaml
+
+# Browser profile (contains session cookies)
+.tracker-browser-profile/
+
+# Node
+node_modules/
+frontend/dist/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Pytest
+.pytest_cache/
+.hypothesis/
+
+# Coverage
+htmlcov/
+.coverage
+tracker.db-shm
+tracker.db-wal

@@ -1,0 +1,9 @@
+{
+  "status": "ok",
+  "columns": ["Stock", "Sector", "Holding %", "Quarter"],
+  "data": [
+    ["HDFC Bank", "Banking", "8.45", "2024-Q1"],
+    ["Reliance Industries", "Oil & Gas", "3.21", "2024-Q1"],
+    ["Infosys", "IT", "4.77", "2024-Q1"]
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "status": "ok",
+  "records": [
+    {
+      "Stock": "HDFC Bank",
+      "Holding Change": "+0.42",
+      "Reporting Period": "2024-03",
+      "Holding %": "9.81"
+    },
+    {
+      "Stock": "Bharti Airtel",
+      "Holding Change": "-0.15",
+      "Reporting Period": "2024-03",
+      "Holding %": "4.27"
+    },
+    {
+      "Stock": "Sun Pharma",
+      "Holding Change": "+1.03",
+      "Reporting Period": "2024-03",
+      "Holding %": "2.55"
+    }
+  ]
+}

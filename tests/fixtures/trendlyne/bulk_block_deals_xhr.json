@@ -1,0 +1,32 @@
+{
+  "status": "ok",
+  "data": [
+    {
+      "Stock": "Adani Ports",
+      "Client Name": "Plutus Wealth Management LLP",
+      "Deal Type": "BUY",
+      "Quantity": "12,50,000",
+      "Price": "1,345.60",
+      "Deal Date": "2024-03-12",
+      "Exchange": "NSE"
+    },
+    {
+      "Stock": "Zomato",
+      "Client Name": "Morgan Stanley Asia Singapore Pte",
+      "Deal Type": "SELL",
+      "Quantity": "45,00,000",
+      "Price": "182.35",
+      "Deal Date": "2024-03-12",
+      "Exchange": "BSE"
+    },
+    {
+      "Stock": "IRCTC",
+      "Client Name": "Societe Generale",
+      "Deal Type": "BUY",
+      "Quantity": "2,10,000",
+      "Price": "945.10",
+      "Deal Date": "2024-03-11",
+      "Exchange": "NSE"
+    }
+  ]
+}

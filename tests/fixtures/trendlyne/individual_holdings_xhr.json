@@ -1,0 +1,27 @@
+{
+  "status": "ok",
+  "meta": {"profile": "rakesh-jhunjhunwala", "category": "individual"},
+  "data": [
+    {
+      "Stock": "Titan Company",
+      "Sector": "Consumer Durables",
+      "Holding Value (Cr)": "11,250.40",
+      "Holding %": "5.10",
+      "Quarter": "2024-Q1"
+    },
+    {
+      "Stock": "Tata Motors",
+      "Sector": "Automobile",
+      "Holding Value (Cr)": "1,820.75",
+      "Holding %": "1.62",
+      "Quarter": "2024-Q1"
+    },
+    {
+      "Stock": "Star Health Insurance",
+      "Sector": "Insurance",
+      "Holding Value (Cr)": "6,430.10",
+      "Holding %": "17.49",
+      "Quarter": "2024-Q1"
+    }
+  ]
+}
