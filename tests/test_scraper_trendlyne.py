@@ -132,7 +132,7 @@ def test_each_target_processed_and_failures_isolated():
 
     # Every target attempted; the failing one is retried (2 attempts) then skipped.
     assert calls == ["a", "bad", "bad", "b"]
-    assert [r.entity for r in records] == ["a", "b"]
+    assert [r.entity for r in records] == ["A", "B"]
     assert [r.columns["Stock"] for r in records] == ["A", "B"]
 
 

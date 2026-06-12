@@ -245,8 +245,155 @@ Property-based tests (Properties 1-12 from the design) are written with `hypothe
     - Assert Ubuntu/CentOS setup-run instructions and local-tooling install instructions exist
     - _Requirements: 15.1, 15.2_
 
-- [x] 17. Final checkpoint - Ensure all tests pass
-  - Ensure all tests pass, ask the user if questions arise.
+- [x] 17. Original milestone checkpoint - All tests pass (296 tests)
+  - The original 17-section plan above is complete and verified (296 tests passed).
+
+## Evolution: Authenticated Collection, Time-Series Pipeline, and Cross-Investor Analytics
+
+After the original plan shipped, the spec evolved substantially: Trendlyne began blocking headless/anonymous access, holdings were re-modelled as quarterly time series, returns gained a disclosure-lag (investable) methodology, collection was reorganised as a staged pipeline with auto-discovery and parallel fetching, and a new family of cross-investor analytics was added (Requirements 1.4-1.7, 2, 3, 5, 10, 12, 14.3-14.4, 15.4-15.6, 16, 21). The sections below mark the new work already built and verified as `[x]`, and capture the remaining work as `[ ]`.
+
+### Completed evolution work (built and tested)
+
+- [x] 18. Implement authenticated headed-browser collection (`scraper/browser.py`)
+  - [x] 18.1 Implement persistent authenticated browser context
+    - Implement `login_interactive` and `fetch_with_persistent_context` over a `user_data_dir` profile (`~/.tracker-browser-profile`); headed by default; hybrid JSON-capture + rendered-HTML extraction; `profile_exists`/`get_profile_dir` helpers
+    - _Requirements: 2.1, 2.3, 2.4, 2.5_
+  - [x] 18.2 Add `python -m tracker login` CLI command
+    - Wire the one-time headed login that persists the Auth_Session to the profile dir
+    - _Requirements: 2.2_
+
+- [x] 19. Implement auto-discovery with pagination (`scraper/discovery.py`)
+  - [x] 19.1 Implement paginated Investor_Index discovery and cache
+    - Walk client-side "Next" pagination across Individual/Institutional/FII index pages; accumulate profile URLs; cache the Investor_Directory to `~/.tracker-investor-cache.json`; reuse via `get_target_provider`; retain links from reachable pages on partial failure (verified: 62 individual, 124 institutional, 68 FII)
+    - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5_
+  - [x] 19.2 Add `python -m tracker discover` CLI command
+    - Wire the headed discovery run that writes the Investor_Directory cache
+    - _Requirements: 3.1, 3.2, 3.3_
+
+- [x] 20. Implement structured time-series superstar extraction (`scraper/superstar.py`)
+  - [x] 20.1 Implement `extract_holdings_from_page` returning `HoldingSeries`
+    - Parse the NSE/BSE ticker from each stock link, build the full quarterly `holding_pct` series (newest-first), derive `latest_holding_pct`, `is_active` (ACTIVE/EXITED), and `entry_quarter`; tolerate `%`, commas, `₹`, `Cr`, dash/blank cells
+    - _Requirements: 1.4, 1.5, 1.6, 1.7_
+
+- [x] 21. Implement parallel multi-tab fetcher (`scraper/parallel.py`)
+  - [x] 21.1 Implement `fetch_batch` with bounded concurrency
+    - Open one persistent context and process URLs in batches of `concurrency` (default 3) across tabs with polite pacing; capture per-target failures in `PageResult.error` so one failure never aborts the batch; return results in input order
+    - _Requirements: 21.1, 21.2, 21.3, 21.4_
+
+- [x] 22. Implement investable returns and scorecard (`analysis/returns.py`)
+  - [x] 22.1 Implement PriceCache, position return, and scorecard
+    - Implement the `PriceProvider` protocol, yfinance-backed `PriceCache` (on-disk JSON; immutable historical closes cached forever, current price per day; errors -> None, not cached), `compute_position_return` (45-day investable lag, total return %, CAGR), and `score_investor` -> `InvestorScorecard` (win rate, avg/median return, avg CAGR, best/worst)
+    - _Requirements: 11.3, 12.1, 12.2, 12.3, 12.4, 12.5, 14.3, 14.4_
+  - [x]* 22.2 Existing returns tests (`tests/test_returns.py`, 12 tests)
+    - Example/unit coverage of return and scorecard branches (formal Property 18/19 tests are added in section 25)
+    - _Requirements: 12.1, 12.2, 12.3, 12.4, 12.5_
+
+- [x] 23. Implement staged transform pipeline (`pipeline/stages.py`)
+  - [x] 23.1 Implement filter/reduce/transform/enrich + canonical key + `run_pipeline`
+    - Implement `filter_holdings` (drop blank-name/junk/no-series rows with recorded reasons), `reduce_fields` -> `CleanHolding` (+ `yahoo_symbol`), `to_timeseries_rows` (wide quarters -> LONG rows), `enrich_positions` (returns + `conviction_count`, keep unpriced as `evaluable=False`), `canonical_stock_key`, and `run_pipeline` emitting a per-stage `stage_log`
+    - _Requirements: 10.1, 10.2, 10.3, 10.4, 10.5, 10.7, 10.8_
+  - [x]* 23.2 Existing pipeline tests (`tests/test_pipeline.py`, 11 tests)
+    - Example/unit coverage of each stage (formal Properties 13-17 are added in section 24)
+    - _Requirements: 10.2, 10.3, 10.4, 10.7_
+
+### Remaining evolution work
+
+- [ ] 24. Add the Load_Stage and normalized analytical schema
+  - [ ] 24.1 Add normalized analytical tables to the Data_Store
+    - Add `holdings_timeseries` (LONG; unique `(investor, category, stock_id, quarter)`), `positions` (unique `(investor, category, stock_id)`), `mutual_fund_monthly` (unique `(fund_name, stock_id, month)`); extend `STOCKS` with `ticker` and `current_price`
+    - _Requirements: 8.1, 8.3, 10.6_
+  - [ ] 24.2 Implement `Load_Stage` in the pipeline
+    - Persist `TimeseriesRow` -> `holdings_timeseries` and `EnrichedPosition` -> `positions` via dedup-by-natural-key upsert; keep `evaluable=False` (unpriced) rows; extend `run_pipeline`/`PipelineResult` to include the load step in `stage_log`
+    - _Requirements: 8.1, 8.2, 10.1, 10.6_
+  - [ ] 24.3 Wire collection through the full pipeline end to end
+    - Replace the raw HOLDINGS-only orchestrator flow so collected `HoldingSeries` run filter -> reduce -> transform -> enrich -> load, leaving the DB holding clean/enriched/deduped normalized data
+    - _Requirements: 10.1, 10.6, 8.2_
+  - [ ]* 24.4 Write property/unit test for Load_Stage dedup and retention
+    - Re-loading the same natural key updates in place (no duplicate) and prior rows are retained across loads
+    - _Requirements: 8.2, 8.3, 10.6_
+  - [ ]* 24.5 Write property test for the Filter stage
+    - **Property 13: Filter stage keeps only real holdings and reconciles its counts**
+    - **Validates: Requirements 10.2**
+  - [ ]* 24.6 Write property test for the Reduce stage
+    - **Property 14: Reduce stage projects useful fields and derives the Yahoo symbol**
+    - **Validates: Requirements 10.3**
+  - [ ]* 24.7 Write property test for the Transform stage
+    - **Property 15: Transform stage reshapes wide quarters into long rows**
+    - **Validates: Requirements 10.4**
+  - [ ]* 24.8 Write property test for the Enrich stage
+    - **Property 16: Enrich stage retains every position and flags unpriced ones**
+    - **Validates: Requirements 10.7, 12.5**
+  - [ ]* 24.9 Write property test for the canonical stock key
+    - **Property 17: Canonical stock key is idempotent and normalizes cosmetically**
+    - **Validates: Requirements 10.4**
+
+- [ ] 25. Implement cross-investor analytics in the Analysis_Engine
+  - [ ] 25.1 Implement `consensus_picks`
+    - Compute `conviction_count` per stock across the Individual, Institutional, FII, and Mutual Fund categories from the `positions`/`holdings_timeseries` tables
+    - _Requirements: 15.4_
+  - [ ]* 25.2 Write property test for consensus conviction count
+    - **Property 20: Consensus conviction count equals the number of holders**
+    - **Validates: Requirements 15.4**
+  - [ ] 25.3 Implement `portfolio_overlap`
+    - Compute the set intersection of two superstars' held stocks and their Jaccard similarity `|A∩B|/|A∪B|` (0 when both empty)
+    - _Requirements: 15.5_
+  - [ ]* 25.4 Write property test for portfolio overlap
+    - **Property 21: Portfolio overlap is set intersection and Jaccard similarity**
+    - **Validates: Requirements 15.5**
+  - [ ] 25.5 Implement `consensus_backtest`
+    - Compare the mean Investable_Return of multi-investor consensus picks (`conviction_count >= 2`) against single-investor picks and report whether consensus outperformed
+    - _Requirements: 15.6_
+  - [ ] 25.6 Implement `quarterly_changes`
+    - Classify each position across consecutive quarters as NEW/ADD/TRIM/EXIT from the quarterly series
+    - _Requirements: 16.1, 16.2, 16.3, 16.4, 16.5_
+  - [ ]* 25.7 Write property test for quarterly change classification
+    - **Property 22: Quarterly change classification follows the NEW/ADD/TRIM/EXIT rules**
+    - **Validates: Requirements 16.1, 16.2, 16.3, 16.4, 16.5**
+  - [ ] 25.8 Wire `investor_scorecard` into the engine
+    - Expose `investor_scorecard(superstar)` via `score_investor` over stored positions; attach the survivorship-bias caveat to results derived from the currently-listed superstar set
+    - _Requirements: 14.3, 14.4, 14.7_
+  - [ ]* 25.9 Write property test for the investor scorecard
+    - **Property 19: Investor scorecard matches its aggregate definitions over evaluable positions**
+    - **Validates: Requirements 12.5, 14.3, 14.4**
+  - [ ]* 25.10 Write property test for the investable return
+    - **Property 18: Investable return uses the 45-day disclosure lag and the defined formula**
+    - **Validates: Requirements 12.1, 12.2, 12.3, 12.4**
+
+- [ ] 26. Implement monthly stock-centric mutual fund collection
+  - [ ] 26.1 Implement MF extraction from the monthly stock-centric view
+    - Extract from `/equity/monthly-mutual-fund-share-holding/{id}/{TICKER}/` the clean table `MF | month | AUM | shares | Month Change %` at a monthly cadence and (stock, fund, month) grain, preserving source column names
+    - _Requirements: 5.1, 5.2, 5.3, 5.4_
+  - [ ] 26.2 Run MF data through the pipeline into `mutual_fund_monthly`
+    - Filter/reduce/transform/load MF rows into the `mutual_fund_monthly` table with dedup by `(fund_name, stock_id, month)`; honor the validation subset
+    - _Requirements: 5.5, 8.2, 10.6_
+  - [ ]* 26.3 Write integration test against a saved MF fixture
+    - Use a captured monthly-MF HTML/JSON fixture; assert one record per row and correct field extraction (offline, deterministic)
+    - _Requirements: 5.2, 5.3_
+
+- [ ] 27. Expose the new analytics through the API and UI
+  - [ ] 27.1 Add the new analysis endpoints
+    - Implement `GET /api/analysis/scorecard`, `/api/analysis/consensus`, `/api/analysis/overlap`, `/api/analysis/quarterly-changes`, each returning results plus formula/parameters and the survivorship-bias caveat where applicable
+    - _Requirements: 18.4, 14.3, 14.7, 15.4, 15.5, 16.1_
+  - [ ] 27.2 Add the `login` and `discover` endpoints
+    - Implement `POST /api/login` and `POST /api/discover` mirroring the CLI operations
+    - _Requirements: 18.2, 2.2, 3.1, 3.2, 3.3_
+  - [ ] 27.3 Add scorecard, consensus, and quarterly-changes UI views
+    - Add the views to the Analysis UI; surface the survivorship-bias caveat and the investable-return (45-day disclosure-lag) methodology note alongside results
+    - _Requirements: 18.4, 14.7_
+  - [ ]* 27.4 Write API tests for the new analytics endpoints
+    - Test scorecard/consensus/overlap/quarterly-changes responses and the login/discover endpoints
+    - _Requirements: 18.4, 18.2_
+
+- [ ] 28. Improve collection parallelism beyond tab serialization
+  - [ ] 28.1 Achieve true parallel collection
+    - Replace the synchronous-Playwright tab-serialization approach (separate contexts sharing storage state, or the async API) so targets are fetched concurrently; keep bounded concurrency and polite pacing
+    - _Requirements: 21.1, 21.2, 21.3_
+  - [ ]* 28.2 Write test for bounded concurrency and failure isolation
+    - Assert concurrency stays within the configured limit and a per-target failure is recorded without aborting the batch
+    - _Requirements: 21.2, 21.4_
+
+- [ ] 29. Final checkpoint - Ensure all tests pass and verify end to end
+  - Run the full test suite to green; re-run collection through the full pipeline; verify clean normalized data and the new analytics end to end. Ensure all tests pass, ask the user if questions arise.
 
 ## Notes
 
@@ -255,8 +402,11 @@ Property-based tests (Properties 1-12 from the design) are written with `hypothe
 - Property tests (`hypothesis`, min 100 examples) validate the deterministic logic; scraping, Yahoo I/O, AI, UI, and docs are validated with integration/example/smoke tests per the design's Testing Strategy.
 - Checkpoints ensure incremental validation at natural boundaries.
 - The system favors record-and-continue over abort so single-target failures never crash a run.
+- The Evolution sections (18-29) reflect the spec's second phase: sections 18-23 are built and verified; sections 24-29 remain. Properties 13-22 from the design are turned into property-based tests close to the logic they validate.
 
 ## Task Dependency Graph
+
+The graph below covers the incomplete leaf sub-tasks of the remaining evolution work (sections 24-28). Completed leaf tasks (waves 0-11 from the original plan and sections 18-23) are retained for history. Tasks editing the same file (notably `analysis/engine.py`) are placed in separate waves to avoid write conflicts.
 
 ```json
 {
@@ -272,7 +422,20 @@ Property-based tests (Properties 1-12 from the design) are written with `hypothe
     { "id": 8, "tasks": ["14.4"] },
     { "id": 9, "tasks": ["14.5", "14.6", "15.1", "16.1"] },
     { "id": 10, "tasks": ["15.2", "15.3", "15.4", "15.5"] },
-    { "id": 11, "tasks": ["15.6", "16.2"] }
+    { "id": 11, "tasks": ["15.6", "16.2"] },
+    { "id": 12, "tasks": ["24.1", "26.1"] },
+    { "id": 13, "tasks": ["24.2"] },
+    { "id": 14, "tasks": ["24.3"] },
+    { "id": 15, "tasks": ["24.4", "24.5", "24.6", "24.7", "24.8", "24.9", "26.2"] },
+    { "id": 16, "tasks": ["25.1", "26.3"] },
+    { "id": 17, "tasks": ["25.2", "25.3"] },
+    { "id": 18, "tasks": ["25.4", "25.5"] },
+    { "id": 19, "tasks": ["25.6"] },
+    { "id": 20, "tasks": ["25.7", "25.8"] },
+    { "id": 21, "tasks": ["25.9", "25.10"] },
+    { "id": 22, "tasks": ["27.1", "28.1"] },
+    { "id": 23, "tasks": ["27.2", "28.2"] },
+    { "id": 24, "tasks": ["27.3", "27.4"] }
   ]
 }
 ```

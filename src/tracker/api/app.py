@@ -27,6 +27,7 @@ from .dependencies import AppDependencies, build_dependencies
 from .routers import (
     analysis_router,
     collection_router,
+    cross_investor_router,
     data_router,
     system_router,
 )
@@ -71,6 +72,7 @@ def create_app(
     app.include_router(collection_router)
     app.include_router(data_router)
     app.include_router(analysis_router)
+    app.include_router(cross_investor_router)
     app.include_router(system_router)
 
     # Serve the built React + Vite SPA as static assets (task 15.1). This is

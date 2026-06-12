@@ -112,14 +112,16 @@ def test_holdings_json_payload_one_record_per_row(
     # One RawRecord per source row.
     assert len(records) == len(expected_stocks)
     assert all(r.source is source for r in records)
-    # Entity is the superstar profile target (Requirement 1.4).
-    assert all(r.entity == target for r in records)
+    # Entity is derived from the target slug (title-cased, Requirement 1.4).
+    from tracker.scraper.trendlyne import TrendlyneScraper
+    expected_entity = TrendlyneScraper._entity_from_target(target)
+    assert all(r.entity == expected_entity for r in records)
 
     # Correct field extraction normalizes to the holding core fields.
     schema = SchemaManager()
     normalized = [schema.normalize(r) for r in records]
     assert [n.stock_id for n in normalized] == expected_stocks
-    assert all(n.entity == target for n in normalized)
+    assert all(n.entity == expected_entity for n in normalized)
     assert all(n.reporting_period == period for n in normalized)
 
 

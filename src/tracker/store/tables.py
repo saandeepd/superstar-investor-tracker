@@ -18,6 +18,7 @@ from __future__ import annotations
 from datetime import date, datetime
 
 from sqlalchemy import (
+    Boolean,
     Date,
     DateTime,
     Float,
@@ -123,6 +124,8 @@ class Stock(Base):
 
     stock_id: Mapped[str] = mapped_column(String, primary_key=True)
     yahoo_symbol: Mapped[str | None] = mapped_column(String, nullable=True)
+    ticker: Mapped[str | None] = mapped_column(String, nullable=True)
+    current_price: Mapped[float | None] = mapped_column(Float, nullable=True)
     industry: Mapped[str | None] = mapped_column(String, nullable=True)
     enrichment_data: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     enrichment_status: Mapped[str | None] = mapped_column(String, nullable=True)
@@ -179,6 +182,86 @@ class CollectionError(Base):
     occurred_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
 
+class HoldingsTimeseries(Base):
+    """A single investor/stock/quarter observation in long format."""
+
+    __tablename__ = "HOLDINGS_TIMESERIES"
+    __table_args__ = (
+        UniqueConstraint(
+            "investor", "category", "stock_id", "quarter",
+            name="uq_timeseries_key",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    investor: Mapped[str] = mapped_column(String, nullable=False)
+    category: Mapped[str] = mapped_column(String, nullable=False)
+    stock_id: Mapped[str] = mapped_column(
+        String, ForeignKey("STOCKS.stock_id"), nullable=False
+    )
+    ticker: Mapped[str | None] = mapped_column(String, nullable=True)
+    quarter: Mapped[str] = mapped_column(String, nullable=False)
+    holding_pct: Mapped[float] = mapped_column(Float, nullable=False)
+    qty: Mapped[float | None] = mapped_column(Float, nullable=True)
+    value_cr: Mapped[float | None] = mapped_column(Float, nullable=True)
+
+
+class Position(Base):
+    """An enriched investor position in a stock."""
+
+    __tablename__ = "POSITIONS"
+    __table_args__ = (
+        UniqueConstraint(
+            "investor", "category", "stock_id",
+            name="uq_position_key",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    investor: Mapped[str] = mapped_column(String, nullable=False)
+    category: Mapped[str] = mapped_column(String, nullable=False)
+    stock_id: Mapped[str] = mapped_column(
+        String, ForeignKey("STOCKS.stock_id"), nullable=False
+    )
+    ticker: Mapped[str | None] = mapped_column(String, nullable=True)
+    yahoo_symbol: Mapped[str | None] = mapped_column(String, nullable=True)
+    status: Mapped[str | None] = mapped_column(String, nullable=True)
+    entry_quarter: Mapped[str | None] = mapped_column(String, nullable=True)
+    entry_price: Mapped[float | None] = mapped_column(Float, nullable=True)
+    exit_price: Mapped[float | None] = mapped_column(Float, nullable=True)
+    total_return_pct: Mapped[float | None] = mapped_column(Float, nullable=True)
+    cagr_pct: Mapped[float | None] = mapped_column(Float, nullable=True)
+    holding_days: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    latest_holding_pct: Mapped[float | None] = mapped_column(Float, nullable=True)
+    holding_value_cr: Mapped[float | None] = mapped_column(Float, nullable=True)
+    conviction_count: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    evaluable: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+
+
+class MutualFundMonthly(Base):
+    """A mutual fund's monthly holding of a stock."""
+
+    __tablename__ = "MUTUAL_FUND_MONTHLY"
+    __table_args__ = (
+        UniqueConstraint(
+            "fund_name", "stock_id", "month",
+            name="uq_mf_monthly_key",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    fund_name: Mapped[str] = mapped_column(String, nullable=False)
+    stock_id: Mapped[str] = mapped_column(
+        String, ForeignKey("STOCKS.stock_id"), nullable=False
+    )
+    ticker: Mapped[str | None] = mapped_column(String, nullable=True)
+    month: Mapped[str] = mapped_column(String, nullable=False)
+    aum_cr: Mapped[float | None] = mapped_column(Float, nullable=True)
+    aum_pct: Mapped[float | None] = mapped_column(Float, nullable=True)
+    shares_held: Mapped[float | None] = mapped_column(Float, nullable=True)
+    month_change_pct: Mapped[float | None] = mapped_column(Float, nullable=True)
+
+
 __all__ = [
     "Base",
     "Holding",
@@ -189,4 +272,7 @@ __all__ = [
     "SourceColumn",
     "CollectionState",
     "CollectionError",
+    "HoldingsTimeseries",
+    "Position",
+    "MutualFundMonthly",
 ]

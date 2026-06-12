@@ -140,15 +140,21 @@ def build_dependencies(
     from tracker.scraper.trendlyne import TrendlyneScraper
 
     scraper: Scraper = TrendlyneScraper(retry_handler)
-    # If no explicit target_provider is supplied, build one that reads the
-    # configured validation subsets as the candidate universe. This way
-    # superstars/funds added in Settings become the targets for collection
-    # in both validation and non-validation mode (non-validation mode collects
-    # the full universe, which here IS the configured list).
+    # If no explicit target_provider is supplied, build one that reads from
+    # the discovery cache (populated by `python -m tracker discover`). This
+    # provides the full universe of all investors found on Trendlyne's index
+    # pages. Falls back to the configured validation subsets if no cache exists.
     effective_provider = target_provider
     if effective_provider is None:
 
-        def _config_based_provider(source: "SourceType") -> list[str]:
+        def _discovery_based_provider(source: "SourceType") -> list[str]:
+            from tracker.scraper.discovery import get_target_provider
+
+            provider = get_target_provider()
+            targets = provider(source)
+            if targets:
+                return targets
+            # Fallback: use the validation subsets from config as the universe
             from tracker.models import SourceType as ST
 
             cfg = config_manager.config.validation
@@ -158,7 +164,7 @@ def build_dependencies(
                 return list(cfg.superstar_subset)
             return []
 
-        effective_provider = _config_based_provider
+        effective_provider = _discovery_based_provider
 
     orchestrator = CollectionOrchestrator(
         scheduler,

@@ -26,8 +26,8 @@ from typing import Any
 DEFAULT_PROFILE_DIR = Path.home() / ".tracker-browser-profile"
 PROFILE_ENV_VAR = "TRACKER_BROWSER_PROFILE"
 
-# Trendlyne login page — where the interactive session starts.
-LOGIN_URL = "https://trendlyne.com/account/login/"
+# Trendlyne homepage — the user can navigate to login from here.
+LOGIN_URL = "https://trendlyne.com/"
 
 
 def get_profile_dir() -> Path:
@@ -107,7 +107,7 @@ def fetch_with_persistent_context(
     *,
     profile_dir: Path | None = None,
     nav_timeout_ms: int = 30_000,
-    headless: bool = True,
+    headless: bool = False,
 ) -> tuple[list[Any], str]:
     """Navigate to ``url`` using the persistent browser profile.
 
@@ -117,6 +117,10 @@ def fetch_with_persistent_context(
     Uses ``launch_persistent_context`` so the stored cookies/session from a
     prior :func:`login_interactive` call are automatically sent with every
     request, bypassing the WAF that blocks anonymous headless browsers.
+
+    NOTE: ``headless=False`` (headed mode) is the default because Trendlyne's
+    WAF blocks headless Chromium. The browser window opens during collection
+    and closes automatically when done.
     """
     from playwright.sync_api import sync_playwright
 
@@ -150,7 +154,7 @@ def fetch_with_persistent_context(
             page.on("response", _capture)
             page.goto(url, wait_until="networkidle")
             # Give JS-rendered tables a moment to settle.
-            page.wait_for_timeout(2000)
+            page.wait_for_timeout(3000)
             html = page.content()
         finally:
             context.close()
